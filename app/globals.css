@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-entrance: cubic-bezier(0.16, 0.84, 0.3, 1);
+  --dur-fast: 140ms;
+  --dur-base: 200ms;
+  --dur-slow: 300ms;
+  --dur-slower: 450ms;
+  /* rgb(26,81,41) is brand.forest */
+  --shadow-border: 0 0 0 1px rgba(26, 81, 41, 0.08), 0 1px 2px -1px rgba(26, 81, 41, 0.1), 0 3px 8px 0 rgba(26, 81, 41, 0.06);
+  --shadow-float: 0 0 0 1px rgba(26, 81, 41, 0.08), 0 8px 24px -6px rgba(26, 81, 41, 0.22);
+}
+
+body {
+  background: #f6f1ea;
+  color: #1e293b;
+}
+
+@layer utilities {
+  /* A 24px hit area round a small icon button, without moving its glyph. */
+  .hit-24 {
+    position: relative;
+  }
+  .hit-24::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 24px);
+    height: max(100%, 24px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-fade-in {
+  animation: fadeIn var(--dur-slow) var(--ease-entrance) both;
+}
