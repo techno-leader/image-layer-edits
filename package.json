@@ -4,9 +4,9 @@
   "private": true,
   "description": "Scan a flat ad image into editable layers (background plate + text) and edit them like Photoshop, with no generative model in the loop.",
   "scripts": {
-    "dev": "next dev -p 5030",
+    "dev": "next dev -p 5031",
     "build": "next build",
-    "start": "next start -p 5030",
+    "start": "next start -p 5031",
     "typecheck": "tsc --noEmit"
   },
   "engines": {

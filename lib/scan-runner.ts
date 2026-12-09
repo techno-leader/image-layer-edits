@@ -8,12 +8,17 @@
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { runScan } from './ad-doc/scan';
-import { claudeReader } from './ad-doc/scan/read';
+import { claudeReader, type Reader } from './ad-doc/scan/read';
+import { ollamaReader } from './ad-doc/scan/read-ollama';
 import { assetFile, commitVersion, readMeta, updateMeta, writeAsset, type DocMeta } from './store';
 
 const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
 
 const running = new Set<string>();
+
+/** `READER=claude` uses the hosted reader (needs ANTHROPIC_API_KEY); anything else reads locally through Ollama. */
+const useClaude = process.env.READER === 'claude';
+const reader: Reader = useClaude ? claudeReader : ollamaReader;
 
 export function isScanning(id: string): boolean {
   return running.has(id);
@@ -31,7 +36,7 @@ export async function startScan(id: string): Promise<void> {
 
 async function scan(meta: DocMeta): Promise<void> {
   try {
-    if (!process.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set, so the copy cannot be read. Add it to .env.local.');
+    if (useClaude && !process.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set, so the copy cannot be read. Add it to .env.local.');
     const bytes = await fs.readFile(assetFile(meta.id, meta.upload) as string);
     const ext = meta.upload.split('.').pop() as string;
     const out = await runScan(bytes, {
@@ -40,7 +45,7 @@ async function scan(meta: DocMeta): Promise<void> {
       assetPrefix: randomUUID(),
       reader: async (img) => {
         try {
-          return await claudeReader(img);
+          return await reader(img);
         } catch (err) {
           throw new Error(`Reading the copy failed: ${(err as Error).message}`);
         }
