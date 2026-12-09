@@ -7,7 +7,7 @@
  * the name).
  */
 import { useState } from 'react';
-import { Eye, EyeOff, Image as ImageIcon, Type } from 'lucide-react';
+import { Icon } from '@/components/ui/icon';
 import type { Op } from '@/lib/ad-doc/ops';
 import type { RenderEnv } from '@/lib/ad-doc/render';
 import type { AdDoc } from '@/lib/ad-doc/types';
@@ -38,41 +38,38 @@ export function LayersPanel({ doc, env, tick, selected, onSelect, edit }: Readon
   };
 
   return (
-    <nav aria-label="Layers" className="rounded-xl bg-white p-2 shadow-border">
-      <p className="px-2 pb-1 pt-1 text-xxs font-semibold uppercase tracking-wide text-brand-slate/70">Layers</p>
-      <ul className="space-y-0.5">
+    <nav aria-label="Layers" className="panel p-2">
+      <p className="label flex items-center justify-between px-2 pb-2 pt-1">
+        Layers <span className="val">{doc.layers.length}/7</span>
+      </p>
+      <ul className="grid grid-cols-1 gap-0.5">
         {[...doc.layers].reverse().map((layer) => (
           <li key={layer.id}>
-            <div
-              className={cn(
-                'flex items-center gap-2 rounded-md px-1.5 py-1 text-sm',
-                selected === layer.id ? 'bg-brand-cream text-brand-forest' : 'text-brand-navy hover:bg-brand-cream/60',
-              )}
-            >
+            <div className="row" aria-current={selected === layer.id}>
               <button
                 type="button"
-                className="hit-24 shrink-0 rounded p-0.5 text-brand-slate hover:text-brand-forest"
+                className="icon-btn"
                 aria-label={layer.hidden ? `Show ${layer.name}` : `Hide ${layer.name}`}
                 onClick={() => edit([{ op: layer.hidden ? 'layer.show' : 'layer.hide', layer: layer.id }])}
               >
-                {layer.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                <Icon name={layer.hidden ? 'eye-slash' : 'eye'} />
               </button>
               <span
-                className="relative shrink-0 overflow-hidden rounded-sm outline outline-1 -outline-offset-1 outline-black/10"
-                style={{ width: thumbW, height: thumbH, backgroundColor: lightInk(layer) ? '#27302b' : '#ece6dc' }}
+                className={cn('relative shrink-0 overflow-hidden rounded-xs border border-line-2', lightInk(layer) ? 'bg-ink' : 'bg-surface-2')}
+                style={{ width: thumbW, height: thumbH }}
               >
                 <LayerCanvas doc={doc} layerId={layer.id} env={env} tick={tick} scale={thumbW / doc.w} className="absolute inset-0 h-full w-full" />
               </span>
               {layer.kind === 'text' ? (
-                <Type className="h-3.5 w-3.5 shrink-0 text-brand-slate" aria-hidden />
+                <Icon name="text-t" className="text-ink-3" />
               ) : layer.kind === 'image' ? (
-                <ImageIcon className="h-3.5 w-3.5 shrink-0 text-brand-slate" aria-hidden />
+                <Icon name="image" className="text-ink-3" />
               ) : null}
               {renaming === layer.id ? (
                 <input
                   aria-label="Layer name"
                   autoFocus
-                  className="min-w-0 flex-1 rounded border border-brand-sage/40 px-1 py-0.5 text-sm"
+                  className="input min-w-0 flex-1"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onBlur={() => finish(layer.id)}
@@ -85,7 +82,7 @@ export function LayersPanel({ doc, env, tick, selected, onSelect, edit }: Readon
                 <button
                   type="button"
                   dir="auto"
-                  className="min-w-0 flex-1 truncate text-start font-medium"
+                  className="min-h-[44px] min-w-0 flex-1 truncate text-start"
                   onClick={() => onSelect(layer.id)}
                   onDoubleClick={() => {
                     if (layer.kind === 'plate') return;
@@ -97,14 +94,11 @@ export function LayersPanel({ doc, env, tick, selected, onSelect, edit }: Readon
                   {layer.name}
                 </button>
               )}
-              {layer.kind === 'text' && layer.live && (
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-lime" title="Retypeset" />
-              )}
+              {layer.kind === 'text' && layer.live && <span className="h-1.5 w-1.5 shrink-0 rounded-pill bg-ink" title="Retypeset" />}
             </div>
           </li>
         ))}
       </ul>
-      <p className="px-2 pt-2 text-xxs text-brand-slate/70">{doc.layers.length} of 7 layers.</p>
     </nav>
   );
 }

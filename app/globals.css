@@ -2,47 +2,306 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Onest comes in through next/font (layout.tsx); point the system's --sans at it. */
 :root {
-  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-entrance: cubic-bezier(0.16, 0.84, 0.3, 1);
-  --dur-fast: 140ms;
-  --dur-base: 200ms;
-  --dur-slow: 300ms;
-  --dur-slower: 450ms;
-  /* rgb(26,81,41) is brand.forest */
-  --shadow-border: 0 0 0 1px rgba(26, 81, 41, 0.08), 0 1px 2px -1px rgba(26, 81, 41, 0.1), 0 3px 8px 0 rgba(26, 81, 41, 0.06);
-  --shadow-float: 0 0 0 1px rgba(26, 81, 41, 0.08), 0 8px 24px -6px rgba(26, 81, 41, 0.22);
+  --sans: var(--font-onest), -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
 }
 
 body {
-  background: #f6f1ea;
-  color: #1e293b;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
 }
 
-@layer utilities {
-  /* A 24px hit area round a small icon button, without moving its glyph. */
-  .hit-24 {
-    position: relative;
-  }
-  .hit-24::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: max(100%, 24px);
-    height: max(100%, 24px);
-    transform: translate(-50%, -50%);
-  }
+/* ---------- app shell ---------- */
+.app-nav {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-nav);
+  height: var(--nav-h);
+  padding-block: 0;
+}
+.app-nav .logo img {
+  height: 24px;
+}
+.app-nav .app-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  color: var(--ink);
+  opacity: 1;
+}
+.app-nav .app-name .divider-v {
+  height: 20px;
+  align-self: center;
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
+/* ---------- tool dock: the one floating surface (system.heyrav.in/tool-shell) ---------- */
+.dock {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-pop);
+  white-space: nowrap;
+}
+.dock .seg {
+  border-radius: var(--r-pill);
+}
+.dock .seg button {
+  border-radius: var(--r-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- panel: a rail section on paper, read like the tool rail ---------- */
+.panel {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  padding: var(--s-4);
+}
+
+/* a list row, on the menu-item recipe */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--target);
+  padding: 0 var(--s-2) 0 0;
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+  font-size: var(--t-ui);
+  transition: background var(--d-fast), color var(--d-fast);
+}
+.row:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.row[aria-current='true'] {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+/* an icon-only quiet button, 44px square */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  flex: none;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  font-size: 18px;
+  transition: background var(--d-fast), color var(--d-fast);
+}
+.icon-btn:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* colour well: the input recipe, holding a native colour picker */
+.swatch {
+  width: var(--target);
+  height: var(--target);
+  flex: none;
+  padding: 3px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  cursor: pointer;
+}
+.swatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.swatch::-webkit-color-swatch {
+  border: 0;
+  border-radius: var(--r-xs);
+}
+.swatch::-moz-color-swatch {
+  border: 0;
+  border-radius: var(--r-xs);
+}
+.swatch:hover {
+  border-color: var(--tint);
+}
+
+/* the docs card for a scanned image: border carries the affordance, nothing lifts */
+.doc-card {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  transition: border-color var(--d-move);
+}
+.doc-card:hover {
+  border-color: var(--ink-3);
+}
+.doc-card .thumb {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.doc-card .doc-del {
+  position: absolute;
+  top: var(--s-2);
+  right: var(--s-2);
+  background: var(--paper);
+  opacity: 0;
+  transition: opacity var(--d-fast), background var(--d-fast), color var(--d-fast);
+}
+.doc-card:hover .doc-del,
+.doc-card:focus-within .doc-del {
+  opacity: 1;
+}
+.doc-card .doc-del:hover {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+@media (hover: none) {
+  .doc-card .doc-del {
     opacity: 1;
   }
 }
-.animate-fade-in {
-  animation: fadeIn var(--dur-slow) var(--ease-entrance) both;
+
+.drop-lg {
+  min-height: 220px;
+  gap: var(--s-2);
+  border-radius: var(--r-lg);
+}
+.drop-lg .icon {
+  font-size: var(--t-sub);
+  color: var(--ink);
+}
+.drop-lg b {
+  font-weight: var(--w-head);
+  font-size: var(--t-body);
+  color: var(--ink);
+}
+
+/* toast: the system's ink pill, with room for a second line and an action */
+.toast {
+  align-items: flex-start;
+  border-radius: var(--r-md);
+  padding: 12px 8px 12px 18px;
+  max-width: min(440px, calc(100vw - 32px));
+}
+.toast .toast-body {
+  display: grid;
+  gap: 2px;
+  padding-top: 1px;
+}
+.toast .toast-desc {
+  color: var(--mut-inv);
+  font-size: var(--t-label);
+  font-family: var(--mono);
+}
+.toast .toast-act {
+  justify-self: start;
+  margin-top: 4px;
+  color: var(--paper);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.toast .toast-x {
+  display: grid;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  margin: -12px -4px -12px 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--mut-inv);
+  cursor: pointer;
+}
+.toast .toast-x:hover {
+  color: var(--paper);
+}
+.toast .icon.lead {
+  margin-top: 2px;
+}
+
+.fade-in {
+  animation: fade-in var(--d-slow) var(--ease-out) both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-in {
+    animation: none;
+  }
+  .row,
+  .icon-btn,
+  .doc-card,
+  .doc-card .doc-del {
+    transition: none;
+  }
+}
+
+/* ---------- editor layout: full-width tool page ---------- */
+.px-gutter {
+  padding-inline: var(--gutter);
+}
+.editor-grid {
+  display: grid;
+  gap: var(--s-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+.editor-stage {
+  order: 1;
+}
+.editor-layers {
+  order: 2;
+}
+.editor-props {
+  order: 3;
+}
+.stage-h {
+  height: min(78vh, 760px);
+  min-height: 460px;
+}
+@media (min-width: 1280px) {
+  .editor-grid {
+    grid-template-columns: 260px minmax(0, 1fr) 320px;
+    align-items: start;
+  }
+  .editor-layers {
+    order: 1;
+  }
+  .editor-stage {
+    order: 2;
+  }
+}
+@media (max-width: 640px) {
+  .dock .seg button {
+    padding: 0 10px;
+  }
+  .dock .seg .icon,
+  .app-nav > .label {
+    display: none;
+  }
+  .dock .btn-sm {
+    padding: 8px 12px;
+  }
 }

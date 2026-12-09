@@ -1,26 +1,34 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { Onest } from 'next/font/google';
 import { Toaster } from '@/lib/client/toast';
+import './heyrav.css';
 import './globals.css';
 
+const onest = Onest({ subsets: ['latin'], variable: '--font-onest', display: 'swap' });
+
 export const metadata: Metadata = {
-  title: 'Image Layer Edits',
+  title: 'Image Layer Edits - heyrav studio',
   description: 'Scan a flat ad into editable layers and edit its copy like Photoshop, without generating the picture again.',
+  icons: { icon: '/brand/favicon-32.png', apple: '/brand/apple-touch-icon.png' },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en">
-      <body className="min-h-screen font-sans antialiased">
-        <header className="border-b border-brand-sage/20 bg-white/70 backdrop-blur">
-          <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-6">
-            <a href="/" className="flex items-center gap-2 font-semibold text-brand-forest">
-              <span className="grid h-7 w-7 place-items-center rounded-md bg-brand-forest text-xs font-bold text-brand-lime">IL</span>
-              Image Layer Edits
-            </a>
-          </div>
+    <html lang="en" className={onest.variable}>
+      <body className="min-h-screen">
+        <header className="nav app-nav">
+          <a href="/" className="app-name">
+            <span className="logo">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/lockup.svg" alt="heyrav" width={74} height={24} />
+            </span>
+            <span className="divider-v" aria-hidden />
+            <span className="label">Studio</span>
+          </a>
+          <span className="label">Image Layer Edits</span>
         </header>
-        <main className="mx-auto max-w-[1600px]">{children}</main>
+        <main>{children}</main>
         <Toaster />
       </body>
     </html>

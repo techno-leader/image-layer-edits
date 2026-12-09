@@ -7,9 +7,9 @@
  * control emits ops (lib/ad-doc/ops.ts), the same ones an agent would send;
  * typing and dragging a value are debounced into one save.
  */
-import { AlignCenter, AlignLeft, AlignRight, Eye, EyeOff, Italic, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { fieldClass } from '@/components/ui/input';
+import { Icon } from '@/components/ui/icon';
+import { areaClass, fieldClass, selectClass } from '@/components/ui/input';
 import type { Op } from '@/lib/ad-doc/ops';
 import { layerBounds, type RenderEnv } from '@/lib/ad-doc/render';
 import { FONT_FAMILIES, isTextLayer, type AdDoc, type TextLayer, type TextStyle } from '@/lib/ad-doc/types';
@@ -24,8 +24,9 @@ interface PropertiesProps {
   edit: (ops: Op[], opts?: { debounce?: boolean }) => void;
 }
 
-const label = 'block text-xxs font-semibold uppercase tracking-wide text-brand-slate/70';
-const field = cn(fieldClass, 'mt-1 h-8 px-2 text-xs tabular-nums');
+/** Section heads read as the system's mono label; each control is a .field with its label above. */
+const head = 'label';
+const field = cn(fieldClass, 'num');
 
 function Num({
   name,
@@ -36,8 +37,8 @@ function Num({
   onChange,
 }: Readonly<{ name: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void }>) {
   return (
-    <label>
-      <span className={label}>{name}</span>
+    <label className="field">
+      <span className="field-label">{name}</span>
       <input
         type="number"
         min={min}
@@ -58,11 +59,11 @@ function Character({ layer, edit }: Readonly<{ layer: TextLayer; edit: Propertie
   const set = (style: Partial<TextStyle>, debounce = false) => edit([{ op: 'style.set', layer: layer.id, style }], { debounce });
   const face = EDITOR_FACES[layer.style.family];
   return (
-    <section className="space-y-2">
-      <p className={label}>Character</p>
+    <section className="grid gap-3">
+      <p className={head}>Character</p>
       <select
         aria-label="Typeface"
-        className={field}
+        className={selectClass}
         value={layer.style.family}
         onChange={(e) => {
           const family = e.target.value as TextStyle['family'];
@@ -79,10 +80,10 @@ function Character({ layer, edit }: Readonly<{ layer: TextLayer; edit: Propertie
           </option>
         ))}
       </select>
-      <div className="grid grid-cols-2 gap-2">
-        <label>
-          <span className={label}>Weight</span>
-          <select className={field} value={layer.style.weight} onChange={(e) => set({ weight: Number(e.target.value) })}>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="field">
+          <span className="field-label">Weight</span>
+          <select className={cn(selectClass, 'num')} value={layer.style.weight} onChange={(e) => set({ weight: Number(e.target.value) })}>
             {face.weights.map((w) => (
               <option key={w} value={w}>
                 {w}
@@ -100,19 +101,19 @@ function Character({ layer, edit }: Readonly<{ layer: TextLayer; edit: Propertie
           step={5}
           onChange={(t) => set({ tracking: t / 1000 }, true)}
         />
-        <label>
-          <span className={label}>Colour</span>
-          <span className="mt-1 flex items-center gap-1.5">
+        <label className="field col-span-2">
+          <span className="field-label">Colour</span>
+          <span className="flex items-center gap-2">
             <input
               type="color"
               aria-label="Colour"
-              className="h-8 w-9 shrink-0 cursor-pointer rounded-md border border-brand-sage/30 bg-white"
+              className="swatch"
               value={layer.style.fill}
               onChange={(e) => set({ fill: e.target.value }, true)}
             />
             <input
               aria-label="Colour hex"
-              className={cn(fieldClass, 'h-8 px-2 font-mono text-xs')}
+              className={cn(fieldClass, 'num')}
               value={layer.style.fill}
               onChange={(e) => {
                 if (/^#[0-9a-f]{6}$/i.test(e.target.value)) set({ fill: e.target.value.toLowerCase() }, true);
@@ -121,16 +122,10 @@ function Character({ layer, edit }: Readonly<{ layer: TextLayer; edit: Propertie
           </span>
         </label>
         {face.italic && (
-          <div>
-            <span className={label}>Style</span>
-            <button
-              type="button"
-              aria-pressed={layer.style.italic}
-              title="Italic"
-              className={cn('mt-1 flex h-8 w-9 items-center justify-center rounded-md border border-brand-sage/30', layer.style.italic && 'bg-brand-cream')}
-              onClick={() => set({ italic: !layer.style.italic })}
-            >
-              <Italic className="h-3.5 w-3.5" />
+          <div className="field">
+            <span className="field-label">Style</span>
+            <button type="button" aria-pressed={layer.style.italic} className="chip justify-self-start" onClick={() => set({ italic: !layer.style.italic })}>
+              <Icon name="text-italic" /> Italic
             </button>
           </div>
         )}
@@ -151,26 +146,16 @@ function Paragraph({ doc, layer, env, edit }: Readonly<{ doc: AdDoc; layer: Text
       { op: 'layer.move', layer: layer.id, dx: Math.round(anchor - layer.x), dy: layer.dy },
     ]);
   };
-  const icons = { left: AlignLeft, center: AlignCenter, right: AlignRight };
+  const icons = { left: 'text-align-left', center: 'text-align-center', right: 'text-align-right' } as const;
   return (
-    <section className="space-y-2">
-      <p className={label}>Paragraph</p>
-      <div className="flex gap-1" role="group" aria-label="Alignment">
-        {(['left', 'center', 'right'] as const).map((a) => {
-          const Icon = icons[a];
-          return (
-            <button
-              key={a}
-              type="button"
-              aria-pressed={layer.style.align === a}
-              title={`Align ${a}`}
-              className={cn('flex h-8 w-9 items-center justify-center rounded-md border border-brand-sage/30', layer.style.align === a && 'bg-brand-cream')}
-              onClick={() => align(a)}
-            >
-              <Icon className="h-3.5 w-3.5" />
-            </button>
-          );
-        })}
+    <section className="grid gap-3">
+      <p className={head}>Paragraph</p>
+      <div className="seg" role="group" aria-label="Alignment">
+        {(['left', 'center', 'right'] as const).map((a) => (
+          <button key={a} type="button" aria-pressed={layer.style.align === a} aria-label={`Align ${a}`} title={`Align ${a}`} onClick={() => align(a)}>
+            <Icon name={icons[a]} />
+          </button>
+        ))}
       </div>
     </section>
   );
@@ -179,33 +164,33 @@ function Paragraph({ doc, layer, env, edit }: Readonly<{ doc: AdDoc; layer: Text
 function PlatePanel({ doc }: Readonly<{ doc: AdDoc }>) {
   const s = doc.scan;
   return (
-    <div className="space-y-3 text-xs text-brand-slate">
+    <div className="small grid gap-4">
       <p>
         The picture with the copy lifted off and the space behind it rebuilt. Everything outside the rebuilt area is
         the original image, untouched.
       </p>
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-1 tabular-nums">
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-line pt-3">
         <dt>Rebuilt</dt>
-        <dd className="text-right text-brand-navy">{s.lifted}% of the ad</dd>
+        <dd className="num text-right text-ink">{s.lifted}% of the ad</dd>
         <dt>Stack vs original</dt>
-        <dd className="text-right text-brand-navy">{s.within2}% within 2 levels</dd>
+        <dd className="num text-right text-ink">{s.within2}% within 2 levels</dd>
         <dt>Scan time</dt>
-        <dd className="text-right text-brand-navy">{s.seconds} s</dd>
+        <dd className="num text-right text-ink">{s.seconds} s</dd>
       </dl>
       {s.skipped.length > 0 && (
         <div>
-          <p className={label}>Left in the background</p>
-          <ul className="mt-1 space-y-0.5">
+          <p className={head}>Left in the background</p>
+          <ul className="mt-2 grid gap-1">
             {s.skipped.map((k, i) => (
               <li key={i}>
-                <span className="text-brand-navy">{k.text}</span> <span className="text-brand-slate/70">({k.reason})</span>
+                <span className="text-ink">{k.text}</span> <span className="text-mut">({k.reason})</span>
               </li>
             ))}
           </ul>
         </div>
       )}
       {s.warnings.length > 0 && (
-        <ul className="space-y-1 rounded-md bg-brand-cream/70 p-2">
+        <ul className="grid gap-1 rounded-sm bg-warn-bg p-3 text-warn">
           {s.warnings.map((w, i) => (
             <li key={i}>{w}</li>
           ))}
@@ -219,52 +204,52 @@ export function Properties({ doc, layerId, env, edit }: Readonly<PropertiesProps
   const layer = layerId ? doc.layers.find((l) => l.id === layerId) : undefined;
   if (!layer) {
     return (
-      <p className="text-xs text-brand-slate">
+      <p className="small">
         Select a layer. In the flat view, click text to select it, drag to move it, drag a corner to resize it and
         double-click to type on the canvas.
       </p>
     );
   }
-  const head = (
-    <div className="mb-3 flex items-start justify-between gap-2">
-      <div className="min-w-0">
-        <h2 className="truncate text-sm font-bold text-brand-forest">{layer.name}</h2>
-        <p className="text-xxs text-brand-slate/70">
+  const title = (
+    <div className="flex items-start justify-between gap-2 border-b border-line pb-3">
+      <div className="min-w-0 pt-2">
+        <h2 dir="auto" className="truncate text-body text-ink">{layer.name}</h2>
+        <p className="val mt-1">
           {layer.kind === 'plate' ? 'Background' : layer.kind === 'image' ? 'Image' : layer.live ? 'Text, retypeset' : 'Text, original pixels'}
         </p>
       </div>
       <button
         type="button"
-        className="hit-24 rounded-md p-1 text-brand-slate hover:bg-brand-cream hover:text-brand-forest"
+        className="icon-btn"
         title={layer.hidden ? 'Show layer' : 'Hide layer'}
         aria-label={layer.hidden ? 'Show layer' : 'Hide layer'}
         onClick={() => edit([{ op: layer.hidden ? 'layer.show' : 'layer.hide', layer: layer.id }])}
       >
-        {layer.hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        <Icon name={layer.hidden ? 'eye-slash' : 'eye'} />
       </button>
     </div>
   );
   if (layer.kind === 'plate') {
     return (
-      <div>
-        {head}
+      <div className="grid gap-4">
+        {title}
         <PlatePanel doc={doc} />
       </div>
     );
   }
   const touched = layer.dx !== 0 || layer.dy !== 0 || (isTextLayer(layer) && layer.live);
   return (
-    <div className="space-y-4">
-      {head}
+    <div className="grid gap-6">
+      {title}
       {isTextLayer(layer) && (
         <>
-          <label className="block">
-            <span className={label}>Text</span>
+          <label className="field">
+            <span className={head}>Text</span>
             <textarea
               aria-label="Text"
               dir="auto"
               rows={Math.min(8, layer.text.split('\n').length + 1)}
-              className={cn(fieldClass, 'mt-1 resize-y px-2 py-1.5 text-sm')}
+              className={areaClass}
               value={layer.text}
               onChange={(e) => edit([{ op: 'text.set', layer: layer.id, text: e.target.value }], { debounce: true })}
             />
@@ -272,11 +257,11 @@ export function Properties({ doc, layerId, env, edit }: Readonly<PropertiesProps
           <Character layer={layer} edit={edit} />
           <Paragraph doc={doc} layer={layer} env={env} edit={edit} />
           {layer.pill && (
-            <label className="block">
-              <span className={label}>Button colour</span>
+            <label className="field">
+              <span className={head}>Button colour</span>
               <input
                 type="color"
-                className="mt-1 h-8 w-full cursor-pointer rounded-md border border-brand-sage/30 bg-white"
+                className="swatch w-full"
                 value={layer.pill.fill}
                 onChange={(e) => edit([{ op: 'pill.set', layer: layer.id, fill: e.target.value }], { debounce: true })}
               />
@@ -284,24 +269,24 @@ export function Properties({ doc, layerId, env, edit }: Readonly<PropertiesProps
           )}
         </>
       )}
-      <section className="space-y-2">
-        <p className={label}>Position</p>
-        <div className="grid grid-cols-2 gap-2">
+      <section className="grid gap-3">
+        <p className={head}>Position</p>
+        <div className="grid grid-cols-2 gap-3">
           <Num name="Move X (px)" value={layer.dx} min={-8000} max={8000} onChange={(dx) => edit([{ op: 'layer.move', layer: layer.id, dx, dy: layer.dy }], { debounce: true })} />
           <Num name="Move Y (px)" value={layer.dy} min={-8000} max={8000} onChange={(dy) => edit([{ op: 'layer.move', layer: layer.id, dx: layer.dx, dy }], { debounce: true })} />
         </div>
       </section>
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="sm"
-        className="h-8 w-full gap-1.5 text-xs"
+        className="btn-block"
         disabled={!touched}
         onClick={() => edit([{ op: 'layer.reset', layer: layer.id }])}
       >
-        <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Back to original
+        <Icon name="arrow-u-up-left" /> Back to original
       </Button>
-      <p className="text-xxs text-brand-slate/70">
+      <p className="text-label leading-normal text-mut">
         Editing the words or the type sets this block again in the face shown above. Back to original restores the
         scanned pixels exactly.
       </p>

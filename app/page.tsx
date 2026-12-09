@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ImageUp, Loader2, Trash2 } from 'lucide-react';
+import { Icon } from '@/components/ui/icon';
 import { apiFetch, describeApiError } from '@/lib/client/api-fetch';
 import { notify } from '@/lib/client/toast';
 import { cn } from '@/lib/utils';
@@ -22,7 +22,11 @@ interface DocRow {
   thumbUrl: string;
 }
 
-const STATUS: Record<DocRow['status'], string> = { scanning: 'Scanning', ready: 'Ready', failed: 'Scan failed' };
+const STATUS: Record<DocRow['status'], { label: string; badge: string }> = {
+  scanning: { label: 'Scanning', badge: 'badge' },
+  ready: { label: 'Ready', badge: 'badge badge-ok' },
+  failed: { label: 'Scan failed', badge: 'badge badge-danger' },
+};
 
 export default function Home() {
   const router = useRouter();
@@ -63,9 +67,11 @@ export default function Home() {
   };
 
   return (
-    <div className="animate-fade-in px-6 py-8">
-      <h1 className="text-2xl font-bold text-brand-forest">Edit an ad in layers</h1>
-      <p className="mt-1 max-w-2xl text-sm text-brand-slate">
+    <div className="wrap fade-in pb-16 pt-10">
+      <h1 className="h3">
+        Edit an ad in <em>layers.</em>
+      </h1>
+      <p className="small mt-3 max-w-prose">
         Drop in a flat ad image. Its copy is read, lifted off line by line and the background rebuilt behind it, so the
         words, type, size and position can be changed without generating the picture again.
       </p>
@@ -84,14 +90,11 @@ export default function Home() {
           void upload(e.dataTransfer.files[0]);
         }}
         disabled={uploading}
-        className={cn(
-          'mt-6 flex w-full max-w-2xl flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed bg-white px-6 py-12 text-brand-slate transition-colors',
-          over ? 'border-brand-forest bg-brand-cream/60' : 'border-brand-sage/50 hover:border-brand-forest/60',
-        )}
+        className={cn('drop drop-lg mt-8 w-full', over && 'over')}
       >
-        {uploading ? <Loader2 className="h-6 w-6 animate-spin text-brand-forest" /> : <ImageUp className="h-6 w-6 text-brand-forest" />}
-        <span className="text-sm font-semibold text-brand-forest">{uploading ? 'Uploading…' : 'Drop an image here, or click to choose'}</span>
-        <span className="text-xs">PNG, JPEG or WebP, up to 25MB</span>
+        {uploading ? <span className="spinner" aria-hidden /> : <Icon name="upload-simple" />}
+        <b>{uploading ? 'Uploading…' : 'Drop an image here, or click to choose'}</b>
+        <small className="mono">PNG, JPEG or WebP, up to 25MB</small>
       </button>
       <input
         ref={input}
@@ -101,31 +104,38 @@ export default function Home() {
         onChange={(e) => void upload(e.target.files ? e.target.files[0] : undefined)}
       />
 
-      <h2 className="mt-10 text-sm font-semibold uppercase tracking-wide text-brand-slate/80">Scanned images</h2>
+      <h2 className="sec-label mb-5 mt-14">Scanned images</h2>
       {docs === null ? (
-        <p className="mt-3 text-sm text-brand-slate">Loading…</p>
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" aria-busy>
+          {[0, 1, 2, 3].map((i) => (
+            <li key={i} className="skel skel-block" />
+          ))}
+        </ul>
       ) : docs.length === 0 ? (
-        <p className="mt-3 text-sm text-brand-slate">Nothing yet.</p>
+        <p className="small">Nothing yet.</p>
       ) : (
-        <ul className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {docs.map((d) => (
-            <li key={d.id} className="group relative overflow-hidden rounded-xl bg-white shadow-border">
+            <li key={d.id} className="doc-card">
               <Link href={`/edit/${d.id}`} className="block">
-                <div className="bg-brand-cream" style={{ aspectRatio: `${d.w} / ${d.h}` }}>
+                <div className="thumb" style={{ aspectRatio: `${d.w} / ${d.h}` }}>
                   <img src={d.thumbUrl} alt={d.name} className="h-full w-full object-cover" loading="lazy" />
                 </div>
-                <div className="p-2">
-                  <p className="truncate text-xs font-medium text-brand-navy">{d.name}</p>
-                  <p className={cn('text-xxs', d.status === 'failed' ? 'text-brand-wine' : 'text-brand-slate/80')}>{STATUS[d.status]}</p>
+                <div className="grid gap-2 p-3">
+                  <p className="truncate text-ui text-ink">{d.name}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={STATUS[d.status].badge}>
+                      <span className="dot" />
+                      {STATUS[d.status].label}
+                    </span>
+                    <span className="val">
+                      {d.w}×{d.h}
+                    </span>
+                  </div>
                 </div>
               </Link>
-              <button
-                type="button"
-                aria-label={`Delete ${d.name}`}
-                className="absolute right-2 top-2 rounded-md bg-white/90 p-1 text-brand-slate opacity-0 shadow-border transition-opacity hover:text-brand-wine group-hover:opacity-100"
-                onClick={() => void remove(d)}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
+              <button type="button" aria-label={`Delete ${d.name}`} className="icon-btn doc-del" onClick={() => void remove(d)}>
+                <Icon name="trash" />
               </button>
             </li>
           ))}

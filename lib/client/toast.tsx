@@ -5,7 +5,7 @@
  * layout. A toast with an id replaces the one already showing with that id.
  */
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { Icon } from '@/components/ui/icon';
 import { cn } from '@/lib/utils';
 
 export interface Toast {
@@ -46,35 +46,30 @@ export function Toaster() {
     };
   }, []);
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-80 flex-col gap-2" role="status" aria-live="polite">
+    <div className="toasts" role="status" aria-live="polite">
       {list.map((t) => (
-        <div
-          key={t.key}
-          className={cn(
-            'pointer-events-auto animate-fade-in rounded-lg bg-white p-3 text-sm shadow-float',
-            t.tone === 'error' && 'border-l-4 border-brand-wine',
-            t.tone === 'success' && 'border-l-4 border-brand-forest',
-          )}
-        >
-          <div className="flex items-start justify-between gap-2">
-            <p className="font-semibold text-brand-navy">{t.message}</p>
-            <button type="button" aria-label="Close toast" className="text-brand-slate hover:text-brand-forest" onClick={() => dismiss(t.key)}>
-              <X className="h-3.5 w-3.5" />
-            </button>
+        <div key={t.key} className={cn('toast', t.tone === 'error' && 'toast-danger', t.tone === 'success' && 'toast-ok')}>
+          {t.tone === 'error' && <Icon name="warning-circle" className="lead" />}
+          {t.tone === 'success' && <Icon name="check-circle" className="lead" />}
+          <div className="toast-body">
+            <p>{t.message}</p>
+            {t.description && <p className="toast-desc">{t.description}</p>}
+            {t.action && (
+              <button
+                type="button"
+                className="toast-act"
+                onClick={() => {
+                  t.action?.onClick();
+                  dismiss(t.key);
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
-          {t.description && <p className="mt-1 text-xs text-brand-slate">{t.description}</p>}
-          {t.action && (
-            <button
-              type="button"
-              className="mt-2 text-xs font-semibold text-brand-forest underline"
-              onClick={() => {
-                t.action?.onClick();
-                dismiss(t.key);
-              }}
-            >
-              {t.action.label}
-            </button>
-          )}
+          <button type="button" aria-label="Close" className="toast-x" onClick={() => dismiss(t.key)}>
+            <Icon name="x" />
+          </button>
         </div>
       ))}
     </div>

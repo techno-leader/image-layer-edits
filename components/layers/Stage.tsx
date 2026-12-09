@@ -23,7 +23,7 @@
  * transform as the canvases and line up with them exactly.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { Icon } from '@/components/ui/icon';
 import type { Op } from '@/lib/ad-doc/ops';
 import { directed, fontString, hitLayer, layerBounds, paragraph, type RenderEnv } from '@/lib/ad-doc/render';
 import { isTextLayer, type AdDoc, type Box, type TextLayer } from '@/lib/ad-doc/types';
@@ -36,45 +36,56 @@ const PW = 432;
 const LIFT = 0.26;
 const SPREAD_GAP = 145;
 const HANDLE = 9;
+/** Room kept clear at the bottom of the stage for the editor's floating dock. */
+export const DOCK_H = 68;
 
+/*
+ * The stage is the one dark surface in the studio, like the system's .fig.dark:
+ * --ink-inv underneath, paper planes on top. The accent is --sel, the system's
+ * selection colour, so "selected" reads the same here as a text highlight does.
+ */
 const STAGE_STYLES = `
-.strata-stage{position:relative;overflow:hidden;border-radius:16px;background:radial-gradient(1200px 700px at 50% 40%,#22302a,#111814);touch-action:none;user-select:none;-webkit-user-select:none;outline:none}
-.strata-stage::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(236,229,218,.09) 1px,transparent 1.2px);background-size:22px 22px;pointer-events:none}
-.strata-stack{position:absolute;left:0;top:0;transform-style:preserve-3d;transform-origin:50% 50%;transition:transform 900ms var(--ease-entrance);will-change:transform}
-.strata-plane{position:absolute;inset:0;transform-style:flat;transition:transform 900ms var(--ease-entrance),opacity var(--dur-slow) var(--ease-standard);will-change:transform}
-.strata-pv{position:absolute;inset:0;pointer-events:none;outline:1px solid transparent;transition:transform 420ms var(--ease-entrance),box-shadow var(--dur-slow) var(--ease-standard),outline-color var(--dur-base) var(--ease-standard),border-radius var(--dur-slower) var(--ease-standard),background-color var(--dur-slow) var(--ease-standard)}
+.strata-stage{position:relative;overflow:hidden;border-radius:var(--r-lg);background:var(--ink-inv);touch-action:none;user-select:none;-webkit-user-select:none;outline:none}
+.strata-stage::before{content:"";position:absolute;inset:0;background-image:radial-gradient(color-mix(in srgb,var(--paper) 9%,transparent) 1px,transparent 1.2px);background-size:24px 24px;pointer-events:none}
+.strata-stack{position:absolute;left:0;top:0;transform-style:preserve-3d;transform-origin:50% 50%;transition:transform var(--d-reveal) var(--ease-out);will-change:transform}
+.strata-plane{position:absolute;inset:0;transform-style:flat;transition:transform var(--d-reveal) var(--ease-out),opacity var(--d-slow) var(--ease-io);will-change:transform}
+.strata-pv{position:absolute;inset:0;pointer-events:none;outline:1px solid transparent;transition:transform var(--d-slow) var(--ease-out),box-shadow var(--d-slow) var(--ease-io),outline-color var(--d-base) var(--ease-io),border-radius var(--d-slow) var(--ease-io),background-color var(--d-slow) var(--ease-io)}
 .strata-pv canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .strata-stage.iso .strata-plane{cursor:pointer}
-.strata-stage.iso .strata-pv{border-radius:10px;outline-color:rgba(255,255,255,.5);background-color:rgba(244,237,227,.55);box-shadow:0 26px 50px -20px rgba(0,0,0,.6)}
-.strata-stage.iso .strata-plane[data-kind="plate"] .strata-pv{background-color:transparent;outline-color:rgba(255,255,255,.35);overflow:hidden}
-.strata-stage.iso .strata-plane.hov .strata-pv{outline:2px solid #C5D933;background-color:rgba(250,246,238,.92);box-shadow:0 34px 64px -18px rgba(0,0,0,.75),0 0 0 6px rgba(197,217,51,.16)}
+.strata-stage.iso .strata-pv{border-radius:var(--r-sm);outline-color:color-mix(in srgb,var(--paper) 50%,transparent);background-color:color-mix(in srgb,var(--surface-2) 55%,transparent);box-shadow:0 26px 50px -20px rgba(0,0,0,.6)}
+.strata-stage.iso .strata-plane[data-kind="plate"] .strata-pv{background-color:transparent;outline-color:color-mix(in srgb,var(--paper) 35%,transparent);overflow:hidden}
+.strata-stage.iso .strata-plane.hov .strata-pv{outline:2px solid var(--sel);background-color:color-mix(in srgb,var(--paper) 92%,transparent);box-shadow:0 34px 64px -18px rgba(0,0,0,.75),0 0 0 6px color-mix(in srgb,var(--sel) 16%,transparent)}
 .strata-stage.iso .strata-plane.hov[data-kind="plate"] .strata-pv{background-color:transparent}
-.strata-stage.iso .strata-plane[data-ink="light"] .strata-pv{background-color:rgba(20,28,24,.62)}
-.strata-stage.iso .strata-plane.hov[data-ink="light"] .strata-pv{background-color:rgba(20,28,24,.9)}
+.strata-stage.iso .strata-plane[data-ink="light"] .strata-pv{background-color:color-mix(in srgb,var(--ink-inv) 62%,transparent)}
+.strata-stage.iso .strata-plane.hov[data-ink="light"] .strata-pv{background-color:color-mix(in srgb,var(--ink-inv) 90%,transparent)}
 .strata-stage.iso.has-hov .strata-plane:not(.hov):not([data-kind="plate"]){opacity:.8}
 .strata-stage.focus .strata-plane:not(.focused){opacity:0;visibility:hidden}
 .strata-stage .strata-plane.off{opacity:.16}
 .strata-stage.focus .strata-plane.focused.off{opacity:.45}
 .strata-stage:not(.iso):not(.focus) .strata-plane.off{opacity:0}
-.strata-checker{position:absolute;opacity:0;pointer-events:none;transition:opacity var(--dur-slow) var(--ease-standard);background-color:#ece6dc;background-image:conic-gradient(#ddd6ca 25%,transparent 0 50%,#ddd6ca 0 75%,transparent 0);background-size:20px 20px}
+.strata-checker{position:absolute;opacity:0;pointer-events:none;transition:opacity var(--d-slow) var(--ease-io);background-color:var(--surface-2);background-image:conic-gradient(var(--line-2) 25%,transparent 0 50%,var(--line-2) 0 75%,transparent 0);background-size:20px 20px}
 .strata-stage.focus .strata-checker{opacity:1}
-.strata-checker.dark,.strata-thumb .tv.dark{background-color:#27302b;background-image:conic-gradient(#313b35 25%,transparent 0 50%,#313b35 0 75%,transparent 0)}
-.strata-sel{position:absolute;pointer-events:none;outline:1.5px solid #C5D933;transform:translateZ(1px)}
-.strata-handle{position:absolute;background:#fff;border:1.5px solid #1A5129;box-sizing:border-box;transform:translate(-50%,-50%) translateZ(1px);pointer-events:auto}
-.strata-text-edit{position:absolute;margin:0;padding:0;border:0;background:transparent;resize:none;overflow:hidden;white-space:pre;outline:1px dashed rgba(197,217,51,.95);outline-offset:2px;transform:translateZ(2px);font-optical-sizing:none}
-.strata-label{position:absolute;pointer-events:none;font-size:10px;line-height:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#ece5da;background:rgba(16,24,19,.86);border:1px solid rgba(236,229,218,.18);border-radius:6px;padding:3px 7px;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;transform:translate(-50%,-100%);opacity:0;transition:opacity var(--dur-base) var(--ease-standard),top 420ms var(--ease-entrance)}
+.strata-checker.dark,.strata-thumb .tv.dark{background-color:var(--ink);background-image:conic-gradient(color-mix(in srgb,var(--paper) 10%,var(--ink)) 25%,transparent 0 50%,color-mix(in srgb,var(--paper) 10%,var(--ink)) 0 75%,transparent 0)}
+.strata-sel{position:absolute;pointer-events:none;outline:1.5px solid var(--sel);transform:translateZ(1px)}
+.strata-handle{position:absolute;background:var(--paper);border:1.5px solid var(--ink);border-radius:2px;box-sizing:border-box;transform:translate(-50%,-50%) translateZ(1px);pointer-events:auto}
+.strata-text-edit{position:absolute;margin:0;padding:0;border:0;background:transparent;resize:none;overflow:hidden;white-space:pre;outline:1px dashed var(--sel);outline-offset:2px;transform:translateZ(2px);font-optical-sizing:none}
+.strata-label{position:absolute;pointer-events:none;font-family:var(--mono);font-size:10px;line-height:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--paper);background:color-mix(in srgb,var(--ink-inv) 86%,transparent);border:1px solid color-mix(in srgb,var(--paper) 18%,transparent);border-radius:var(--r-xs);padding:3px 7px;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;transform:translate(-50%,-100%);opacity:0;transition:opacity var(--d-base) var(--ease-io),top var(--d-slow) var(--ease-out)}
 .strata-stage.iso .strata-label{opacity:1}
-.strata-stage.iso .strata-label.hov{border-color:#C5D933;color:#C5D933}
-.strata-rail{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:8px;justify-content:center;align-items:flex-end;overflow-x:auto;padding:4px 2px 2px;z-index:5}
-.strata-thumb{flex:none;border:1px solid rgba(236,229,218,.2);background:rgba(16,24,19,.88);border-radius:9px;padding:4px 4px 3px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;color:#ece5da}
-.strata-thumb .tv{width:46px;border-radius:4px;overflow:hidden;position:relative;display:block;background-color:#ece6dc;background-image:conic-gradient(#ddd6ca 25%,transparent 0 50%,#ddd6ca 0 75%,transparent 0);background-size:8px 8px}
+.strata-stage.iso .strata-label.hov{border-color:var(--sel);color:var(--sel)}
+.strata-rail{position:absolute;left:12px;right:12px;bottom:${DOCK_H + 8}px;display:flex;gap:8px;justify-content:center;align-items:flex-end;overflow-x:auto;padding:4px 2px 2px;z-index:5}
+.strata-thumb{flex:none;border:1px solid color-mix(in srgb,var(--paper) 20%,transparent);background:color-mix(in srgb,var(--ink-inv) 88%,transparent);border-radius:var(--r-sm);padding:4px 4px 3px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;color:var(--paper);transition:border-color var(--d-fast)}
+.strata-thumb .tv{width:46px;border-radius:var(--r-xs);overflow:hidden;position:relative;display:block;background-color:var(--surface-2);background-image:conic-gradient(var(--line-2) 25%,transparent 0 50%,var(--line-2) 0 75%,transparent 0);background-size:8px 8px}
 .strata-thumb .tv canvas{position:absolute;inset:0;width:100%;height:100%}
-.strata-thumb .tl{font-size:9px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}
-.strata-thumb:hover{border-color:rgba(197,217,51,.7)}
-.strata-thumb[aria-current="true"]{border-color:#C5D933;box-shadow:0 0 0 2px rgba(197,217,51,.35)}
-.strata-thumb[aria-current="true"] .tl{color:#C5D933;opacity:1}
-.strata-thumb.hidden .tv{opacity:.4}
-@media (prefers-reduced-motion: reduce){.strata-stack,.strata-plane,.strata-pv{transition:none}}
+.strata-thumb .tl{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.75}
+.strata-thumb:hover{border-color:color-mix(in srgb,var(--sel) 70%,transparent)}
+.strata-thumb[aria-current="true"]{border-color:var(--sel);box-shadow:0 0 0 2px color-mix(in srgb,var(--sel) 35%,transparent)}
+.strata-thumb[aria-current="true"] .tl{color:var(--sel);opacity:1}
+.strata-thumb.is-hidden .tv{opacity:.4}
+.strata-back{position:absolute;left:12px;top:12px;z-index:10;display:flex;align-items:center;gap:4px;max-width:calc(100% - 24px);padding:0 16px 0 0;border-radius:var(--r-pill);background:var(--ink);color:var(--paper);font-size:var(--t-ui)}
+.strata-back button{display:inline-flex;align-items:center;gap:6px;min-height:var(--target);padding:0 16px;border:0;border-radius:var(--r-pill);background:none;color:inherit;cursor:pointer;transition:background var(--d-base)}
+.strata-back button:hover{background:var(--ink-hover)}
+.strata-back span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut-inv)}
+@media (prefers-reduced-motion: reduce){.strata-stack,.strata-plane,.strata-pv,.strata-label,.strata-checker,.strata-thumb,.strata-back button{transition:none}}
 `;
 
 interface StageProps {
@@ -196,14 +207,14 @@ export function Stage(props: Readonly<StageProps>) {
   const railH = mode === 'focus' ? 96 : 0;
   const topH = mode === 'focus' ? 44 : 0;
   const iso = mode === 'layers';
-  const flatS = Math.max(0.1, Math.min((size.w * 0.9) / PW, ((size.h - railH - topH - 32) / PH) * 0.97));
-  const fcy = topH + (size.h - railH - topH) / 2;
+  const flatS = Math.max(0.1, Math.min((size.w * 0.9) / PW, ((size.h - railH - topH - DOCK_H - 32) / PH) * 0.97));
+  const fcy = topH + (size.h - railH - topH - DOCK_H) / 2;
   const spanW = 0.695 * PW + 0.719 * span * SPREAD_GAP;
   const spanH = (0.97 + LIFT) * PH + 0.174 * PW + 0.168 * span * SPREAD_GAP;
-  const layS = Math.max(0.12, Math.min(0.95, (size.w - 60) / spanW, (size.h - 40) / spanH));
+  const layS = Math.max(0.12, Math.min(0.95, (size.w - 60) / spanW, (size.h - 40 - DOCK_H) / spanH));
   const s = iso ? layS : flatS;
   const cx = size.w / 2;
-  const cy = iso ? size.h / 2 + layS * LIFT * PH * 0.5 : fcy;
+  const cy = iso ? (size.h - DOCK_H) / 2 + layS * LIFT * PH * 0.5 : fcy;
   const stackTransform =
     `translate(${(cx - PW / 2).toFixed(1)}px,${(cy - PH / 2).toFixed(1)}px) ` +
     `scale3d(${s.toFixed(4)},${s.toFixed(4)},${s.toFixed(4)}) rotateX(${iso ? -14 : 0}deg) rotateY(${iso ? -46 : 0}deg)`;
@@ -457,16 +468,11 @@ export function Stage(props: Readonly<StageProps>) {
 
       {mode === 'focus' && (
         <>
-          <div className="absolute left-3 top-3 z-10 flex items-center gap-3 rounded-lg bg-black/60 px-2 py-1.5 text-xs text-[#ece5da]">
-            <button
-              type="button"
-              className="hit-24 flex items-center gap-1 rounded-md px-2 py-1 font-semibold hover:bg-white/10"
-              onClick={() => onMode('layers')}
-              title="Back to the stack (Esc)"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Stack
+          <div className="strata-back">
+            <button type="button" onClick={() => onMode('layers')} title="Back to the stack (Esc)">
+              <Icon name="arrow-left" /> Stack
             </button>
-            <span className="max-w-[16rem] truncate pr-2 font-semibold">{selected ? layerTitle(doc, selected) : ''}</span>
+            <span>{selected ? layerTitle(doc, selected) : ''}</span>
           </div>
           <div className="strata-rail" role="toolbar" aria-label="Layers">
             <button type="button" className="strata-thumb" aria-current={false} title="All layers, flat" onClick={() => onMode('flat')}>
@@ -481,7 +487,7 @@ export function Stage(props: Readonly<StageProps>) {
                 <button
                   key={id}
                   type="button"
-                  className={cn('strata-thumb', layer.hidden && 'hidden')}
+                  className={cn('strata-thumb', layer.hidden && 'is-hidden')}
                   aria-current={selected === id}
                   title={layer.name + (layer.hidden ? ' (hidden)' : '')}
                   onClick={() => onSelect(id)}

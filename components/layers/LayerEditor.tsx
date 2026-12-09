@@ -18,9 +18,9 @@
  * renders through the same renderer and downloads the result.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Layers, Loader2, Redo2, RefreshCw, Save, Square, Undo2 } from 'lucide-react';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
 import { Media } from '@/components/ui/media';
 import { JobProgressBar } from '@/components/jobs/JobProgressBar';
 import { notify } from '@/lib/client/toast';
@@ -38,7 +38,6 @@ import {
   type RenderEnv,
 } from '@/lib/ad-doc/render';
 import { FONT_FAMILIES, isTextLayer, type AdDoc, type FontFamily } from '@/lib/ad-doc/types';
-import { cn } from '@/lib/utils';
 import { EDITOR_FACES } from './fonts';
 import { LayersPanel } from './LayersPanel';
 import { Properties } from './Properties';
@@ -248,75 +247,67 @@ export function LayerEditor({ docId, imageUrl, aspect, name, back }: Readonly<La
     }
   }, [state.conflict]);
 
-  const toolbar = doc ? (
-    <div className="flex items-center gap-1.5">
-      <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => void state.undo()} disabled={!state.canUndo || state.saving} title="Undo (Ctrl+Z)" aria-label="Undo">
-        <Undo2 className="h-4 w-4" />
-      </Button>
-      <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => void state.redo()} disabled={!state.canRedo || state.saving} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
-        <Redo2 className="h-4 w-4" />
-      </Button>
-      <div className="mx-1 flex rounded-md bg-brand-cream p-0.5" role="group" aria-label="View">
-        <button
-          type="button"
-          aria-pressed={mode !== 'flat'}
-          className={cn('flex h-7 items-center gap-1 rounded px-2 text-xs font-semibold text-brand-forest', mode !== 'flat' && 'bg-white shadow-border')}
-          onClick={() => setMode('layers')}
-        >
-          <Layers className="h-3.5 w-3.5" aria-hidden /> Stack
+  // The tool-shell dock (system.heyrav.in/tool-shell): the one floating surface.
+  const dock = doc ? (
+    <div className="dock absolute bottom-4 left-1/2 z-10 -translate-x-1/2" role="toolbar" aria-label="Editor">
+      <button type="button" className="icon-btn" onClick={() => void state.undo()} disabled={!state.canUndo || state.saving} title="Undo (Ctrl+Z)" aria-label="Undo">
+        <Icon name="arrow-counter-clockwise" />
+      </button>
+      <button type="button" className="icon-btn" onClick={() => void state.redo()} disabled={!state.canRedo || state.saving} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+        <Icon name="arrow-clockwise" />
+      </button>
+      <div className="seg" role="group" aria-label="View">
+        <button type="button" aria-pressed={mode !== 'flat'} onClick={() => setMode('layers')}>
+          <Icon name="stack" /> Stack
         </button>
-        <button
-          type="button"
-          aria-pressed={mode === 'flat'}
-          className={cn('flex h-7 items-center gap-1 rounded px-2 text-xs font-semibold text-brand-forest', mode === 'flat' && 'bg-white shadow-border')}
-          onClick={() => setMode('flat')}
-        >
-          <Square className="h-3.5 w-3.5" aria-hidden /> Flat
+        <button type="button" aria-pressed={mode === 'flat'} onClick={() => setMode('flat')}>
+          <Icon name="square" /> Flat
         </button>
       </div>
-      <Button type="button" size="sm" className="h-8 gap-1.5 bg-brand-forest text-xs hover:bg-brand-forest/90" onClick={() => void saveImage(doc)} disabled={exporting}>
-        {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Save className="h-3.5 w-3.5" aria-hidden />}
-        Export PNG
+      <Button type="button" size="sm" pending={exporting} onClick={() => void saveImage(doc)} disabled={exporting}>
+        <Icon name="download-simple" /> Export PNG
       </Button>
     </div>
   ) : null;
 
   return (
-    <div data-fullbleed className="animate-fade-in px-6 py-5 lg:px-8">
-      <Breadcrumb crumbs={[{ label: back.label, href: back.href }, { label: 'Edit layers' }]} actions={toolbar} />
-      <div className="mb-4 flex items-baseline justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-brand-forest text-balance">Edit layers</h1>
-          <p className="text-sm text-brand-slate">
-            The ad split into its background and its copy. Change the words or the type without generating the picture again.
-          </p>
-        </div>
-        {doc && <span className="text-xs text-brand-slate tabular-nums">{state.saving ? 'Saving…' : 'All changes saved'}</span>}
+    <div className="fade-in px-gutter pb-10 pt-5">
+      <Breadcrumb
+        crumbs={[{ label: back.label, href: back.href }, { label: name }]}
+        actions={doc && <span className="val">{state.saving ? 'Saving…' : 'All changes saved'}</span>}
+      />
+      <div className="mb-6 mt-2">
+        <h1 className="h4">Edit layers</h1>
+        <p className="small mt-1">
+          The ad split into its background and its copy. Change the words or the type without generating the picture again.
+        </p>
       </div>
 
       {phase !== 'ready' || !doc ? (
-        <div className="grid gap-6 md:grid-cols-[minmax(0,420px)_1fr] md:items-center">
-          <Media src={imageUrl} alt="The ad being scanned" variant="result" aspect={aspect.replace(':', '/')} />
-          <div className="space-y-3">
+        <div className="grid gap-10 md:grid-cols-2 md:items-center lg:grid-cols-3">
+          <Media src={imageUrl} alt="The ad being scanned" aspect={aspect.replace(':', '/')} />
+          <div className="grid max-w-md gap-4 lg:col-span-2">
             {phase === 'failed' ? (
               <>
-                <p className="text-sm font-semibold text-brand-wine">The scan did not finish.</p>
-                <p className="text-sm text-brand-slate">{state.error ?? 'Something stopped it.'}</p>
-                <Button type="button" size="sm" className="gap-1.5" onClick={() => void state.rescan()}>
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Scan again
+                <span className="badge badge-danger justify-self-start">
+                  <span className="dot" />
+                  Scan failed
+                </span>
+                <p className="text-body text-ink">The scan did not finish.</p>
+                <p className="small">{state.error ?? 'Something stopped it.'}</p>
+                <Button type="button" size="sm" className="justify-self-start" onClick={() => void state.rescan()}>
+                  <Icon name="arrows-clockwise" /> Scan again
                 </Button>
               </>
             ) : (
               <>
-                <p className="flex items-center gap-2 text-sm font-semibold text-brand-forest">
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                <p className="label">Scanning</p>
+                <p className="flex items-center gap-3 text-body text-ink">
+                  <span className="spinner spinner-sm" aria-hidden />
                   {PHASES[state.progress?.phase ?? ''] ?? 'Starting the scan'}
                 </p>
-                <JobProgressBar
-                  percent={Math.min(95, (Object.keys(PHASES).indexOf(state.progress?.phase ?? 'preparing') + 1) * 14)}
-                  className="max-w-sm"
-                />
-                <p className="text-sm text-brand-slate">
+                <JobProgressBar percent={Math.min(95, (Object.keys(PHASES).indexOf(state.progress?.phase ?? 'preparing') + 1) * 14)} />
+                <p className="small">
                   Reading the copy, lifting each line off the picture and rebuilding the background behind it. This takes
                   about twenty seconds, once per image.
                 </p>
@@ -325,27 +316,30 @@ export function LayerEditor({ docId, imageUrl, aspect, name, back }: Readonly<La
           </div>
         </div>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)_300px]">
-          <div className="order-2 xl:order-1">
+        <div className="editor-grid">
+          <div className="editor-layers">
             <LayersPanel doc={doc} env={env} tick={tick} selected={selected} onSelect={onSelect} edit={edit} />
           </div>
-          <Stage
-            className="order-1 h-[min(78vh,760px)] min-h-[420px] xl:order-2"
-            doc={doc}
-            env={env}
-            tick={tick}
-            mode={mode}
-            onMode={setMode}
-            selected={selected}
-            onSelect={onSelect}
-            onCommit={edit}
-            onPreview={preview}
-            editing={editing}
-            onEditStart={onEditStart}
-            onEditEnd={onEditEnd}
-            onText={onText}
-          />
-          <aside className="order-3 rounded-xl bg-white p-4 shadow-border">
+          <div className="editor-stage relative">
+            <Stage
+              className="stage-h"
+              doc={doc}
+              env={env}
+              tick={tick}
+              mode={mode}
+              onMode={setMode}
+              selected={selected}
+              onSelect={onSelect}
+              onCommit={edit}
+              onPreview={preview}
+              editing={editing}
+              onEditStart={onEditStart}
+              onEditEnd={onEditEnd}
+              onText={onText}
+            />
+            {dock}
+          </div>
+          <aside className="editor-props panel" aria-label="Properties">
             <Properties doc={doc} layerId={selected} env={env} edit={edit} />
           </aside>
         </div>
